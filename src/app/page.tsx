@@ -1,69 +1,235 @@
-import Image from "next/image";
+"use client";
+
+import { useState } from "react";
+
+import Navbar from "@/components/Navbar";
+import Hero from "@/components/Hero";
+import Footer from "@/components/Footer";
+import ProductCard from "@/components/ProductCard";
+import CategoryFilter from "@/components/CategoryFilter";
+import FloatingCartButton from "@/components/FloatingCartButton";
+import CartDrawer from "@/components/CartDrawer";
+
+import type { CartItem } from "@/components/CartDrawer";
+import { products } from "@/data/products";
 
 export default function Home() {
+  const [selectedCategory, setSelectedCategory] =
+    useState("All Products");
+
+  const [favoriteIds, setFavoriteIds] =
+    useState<number[]>([]);
+
+  const [cartItems, setCartItems] =
+    useState<CartItem[]>([]);
+
+  const [isCartOpen, setIsCartOpen] =
+    useState(false);
+
+  const [inStockOnly, setInStockOnly] =
+    useState(false);
+
+  // Filter products
+  const filteredProducts = products.filter((product) => {
+    const matchesCategory =
+      selectedCategory === "All Products" ||
+      product.category === selectedCategory;
+
+    const matchesStock =
+      !inStockOnly || product.inStock;
+
+    return matchesCategory && matchesStock;
+  });
+
+  // Calculate cart quantity
+  const cartCount = cartItems.reduce(
+    (total, item) => total + item.quantity,
+    0
+  );
+
+  // Toggle favorite
+  function handleToggleFavorite(productId: number) {
+    setFavoriteIds((previous) =>
+      previous.includes(productId)
+        ? previous.filter((id) => id !== productId)
+        : [...previous, productId]
+    );
+  }
+
+  // Add product or increase quantity
+  function handleAddToCart(productId: number) {
+    const product = products.find(
+      (item) => item.id === productId
+    );
+
+    if (!product?.inStock) return;
+
+    setCartItems((previous) => {
+      const existingItem = previous.find(
+        (item) => item.product.id === productId
+      );
+
+      if (existingItem) {
+        return previous.map((item) =>
+          item.product.id === productId
+            ? {
+                ...item,
+                quantity: item.quantity + 1,
+              }
+            : item
+        );
+      }
+
+      return [
+        ...previous,
+        {
+          product,
+          quantity: 1,
+        },
+      ];
+    });
+  }
+
+  // Decrease quantity or remove item
+  function handleDecreaseQuantity(productId: number) {
+    setCartItems((previous) =>
+      previous
+        .map((item) =>
+          item.product.id === productId
+            ? {
+                ...item,
+                quantity: item.quantity - 1,
+              }
+            : item
+        )
+        .filter((item) => item.quantity > 0)
+    );
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="flex min-h-screen flex-col bg-gray-50">
+
+      <Navbar
+        cartCount={cartCount}
+        onOpenCart={() => setIsCartOpen(true)}
+      />
+
+      <Hero />
+
+      <main
+        id="products"
+        className="mx-auto w-full max-w-7xl flex-1 scroll-mt-20 px-4 py-8 sm:px-6 lg:px-8"
+      >
+
+        {/* Section Header */}
+        <div className="flex flex-wrap items-center justify-between gap-4">
+
+          <div>
+            <h2 className="text-2xl font-bold text-gray-900 md:text-3xl">
+              Our Products
+            </h2>
+
+            <p className="mt-2 text-sm text-gray-500">
+              Discover our collection of trees and plants.
+            </p>
+          </div>
+
+          <span className="rounded-full bg-red-50 px-4 py-2 text-sm font-medium text-red-600">
+            ♥ Favorites ({favoriteIds.length})
+          </span>
+
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+
+        {/* Category Filter */}
+        <div className="mt-6">
+          <CategoryFilter
+            selectedCategory={selectedCategory}
+            onSelectCategory={setSelectedCategory}
+          />
+        </div>
+
+        {/* Stock Filter */}
+        <div className="mt-4 flex items-center justify-between gap-3">
+
+          <label className="flex cursor-pointer items-center gap-2">
+
+            <input
+              type="checkbox"
+              checked={inStockOnly}
+              onChange={(event) =>
+                setInStockOnly(event.target.checked)
+              }
+              className="peer size-5 accent-green-600"
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+            <span className="text-sm text-gray-600 peer-checked:text-green-700">
+              In stock only
+            </span>
+
+          </label>
+
+          <p className="text-sm text-gray-500">
+            {filteredProducts.length} products
+          </p>
+
         </div>
+
+        {/* Product Grid */}
+        <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:gap-6 xl:grid-cols-4">
+
+          {filteredProducts.map((product) => (
+            <ProductCard
+              key={product.id}
+              product={product}
+              isFavorite={favoriteIds.includes(product.id)}
+              onToggleFavorite={() =>
+                handleToggleFavorite(product.id)
+              }
+              onAddToCart={() =>
+                handleAddToCart(product.id)
+              }
+            />
+          ))}
+
+        </div>
+
+        {/* Empty State */}
+        {filteredProducts.length === 0 && (
+          <div className="mt-8 rounded-xl border border-dashed p-10 text-center">
+
+            <p>No products found.</p>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedCategory("All Products");
+                setInStockOnly(false);
+              }}
+              className="mt-4 rounded-lg bg-green-700 px-5 py-3 text-white"
+            >
+              Clear Filters
+            </button>
+
+          </div>
+        )}
+
       </main>
+
+      <Footer />
+
+      <FloatingCartButton
+        cartCount={cartCount}
+        onClick={() => setIsCartOpen(true)}
+      />
+
+      <CartDrawer
+        isOpen={isCartOpen}
+        items={cartItems}
+        onClose={() => setIsCartOpen(false)}
+        onIncrease={handleAddToCart}
+        onDecrease={handleDecreaseQuantity}
+      />
+
     </div>
   );
 }
